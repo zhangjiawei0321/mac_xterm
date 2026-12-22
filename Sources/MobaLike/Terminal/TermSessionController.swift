@@ -259,6 +259,9 @@ class TermSessionController: NSViewController {
     /// 应用终端外观（背景色等，读取设置）
     func applyAppearance() {}
 
+    /// 应用回看（滚动缓冲）行数设置（子类实现）
+    func applyScrollback() {}
+
     /// 把 UTF-8 文本数据放入剪贴板
     func copyBufferToPasteboard(_ data: Data) {
         let pb = NSPasteboard.general

@@ -37,6 +37,18 @@ enum TerminalAppearance {
         UserDefaults.standard.string(forKey: "terminalBackground") ?? "default"
     }
 
+    /// 终端回看（滚动缓冲）行数：0 = 用 SwiftTerm 默认（仅 500 行），默认我们设 10000 行。
+    /// 串口/网络日志刷得快，500 行很快就会把前面的内容顶掉看不了。
+    static var scrollbackLines: Int {
+        let v = UserDefaults.standard.integer(forKey: "terminalScrollbackLines")
+        return v > 0 ? v : 10_000
+    }
+
+    /// 把当前回看行数应用到某个终端视图（新建后调用即可）
+    static func applyScrollback(to view: TerminalView) {
+        view.getTerminal().changeScrollback(scrollbackLines)
+    }
+
     /// MobaXterm 风格的高饱和 16 色调色板（ANSI 色彩输出更鲜艳）。
     /// 注意：可执行文件在 ls -G 里用「亮绿」，纯 (0,255,0) 太晃眼，已调浅调柔为柔和绿。
     static func vividPalette() -> [Color] {

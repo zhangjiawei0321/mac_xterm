@@ -6,6 +6,8 @@ import SwiftUI
 extension Notification.Name {
     /// 终端外观（背景色等）设置变更
     static let terminalAppearanceChanged = Notification.Name("NblityTerm.terminalAppearanceChanged")
+    /// 终端回看行数设置变更（让已打开的终端即时应用）
+    static let terminalScrollbackChanged = Notification.Name("NblityTerm.terminalScrollbackChanged")
 }
 
 /// 会话相关的提示弹窗类型（一次只弹一个）
@@ -188,6 +190,7 @@ final class AppModel: ObservableObject {
 
     private let sessionsFile = AppLocations.sessionsFile
     private var appearanceObserver: NSObjectProtocol?
+    private var scrollbackObserver: NSObjectProtocol?
     private var paneMouseMonitor: Any?
 
     /// 保存日志是否带时间戳（设置页开关）
@@ -224,6 +227,12 @@ final class AppModel: ObservableObject {
         ) { [weak self] _ in
             self?.applyAppearanceToAll()
         }
+        // 设置中修改回看行数后，实时应用到所有已打开终端
+        scrollbackObserver = NotificationCenter.default.addObserver(
+            forName: .terminalScrollbackChanged, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.applyScrollbackToAll()
+        }
         // 分屏：点击任意终端后同步激活对应分屏格（高亮/输入目标跟随）
         paneMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
@@ -246,6 +255,13 @@ final class AppModel: ObservableObject {
     func applyAppearanceToAll() {
         for tab in tabs {
             tab.controller?.applyAppearance()
+        }
+    }
+
+    /// 把当前回看行数应用到所有已打开的终端（修改设置后立即生效）
+    func applyScrollbackToAll() {
+        for tab in tabs {
+            tab.controller?.applyScrollback()
         }
     }
 

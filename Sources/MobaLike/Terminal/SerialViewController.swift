@@ -28,6 +28,7 @@ final class SerialViewController: TermSessionController, TerminalViewDelegate {
         tv.terminalDelegate = self
         self.view = tv
         self.terminal = tv
+        TerminalAppearance.applyScrollback(to: tv)
         SessionRegistry.shared.register(self)
         applyAppearance()
     }
@@ -200,5 +201,10 @@ final class SerialViewController: TermSessionController, TerminalViewDelegate {
     override func applyAppearance() {
         guard let t = terminal else { return }
         TerminalAppearance.apply(to: t)
+    }
+
+    override func applyScrollback() {
+        guard let t = terminal else { return }
+        TerminalAppearance.applyScrollback(to: t)
     }
 }

@@ -7,6 +7,9 @@ struct SettingsView: View {
     @AppStorage("logTimestamped") private var logTimestamped = false
     @State private var bgKey: String = UserDefaults.standard.string(forKey: "terminalBackground") ?? "default"
     @State private var logCacheText = ""
+    @State private var scrollbackText = ""
+
+    private var scrollbackLines: Int { TerminalAppearance.scrollbackLines }
 
     var body: some View {
         Form {
@@ -30,6 +33,26 @@ struct SettingsView: View {
                 Text("切换后对已打开的会话即时生效。")
                     .font(.caption)
                     .foregroundColor(.secondary)
+            }
+
+            Section("终端回看") {
+                HStack(spacing: 8) {
+                    Text("回看行数")
+                        .foregroundColor(.secondary)
+                    NativeDigitField(text: $scrollbackText) { commitScrollback() }
+                        .frame(width: 80)
+                    Stepper("", value: Binding(
+                        get: { scrollbackLines },
+                        set: { setScrollbackLines($0) }
+                    ), in: 500...200_000, step: 1_000)
+                    .labelsHidden()
+                    Text("行")
+                        .foregroundColor(.secondary)
+                }
+                Text("终端最多保留多少行历史供向上回看（滚出屏幕的内容也能找回）。串口日志刷得快，默认 10000 行；设大更省心（行数越多占用内存越多）。修改后对新打开的会话生效，已打开的会话可重新打开或重启本应用。")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Section("时间戳格式") {
@@ -82,11 +105,26 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 460, height: 440)
         .navigationTitle("设置")
-        .onAppear { logCacheText = String(model.logCacheMB) }
+        .onAppear {
+            logCacheText = String(model.logCacheMB)
+            scrollbackText = String(scrollbackLines)
+        }
     }
 
     /// 缓存上限提交：只在回车 / 失焦时写出（避免逐键触发 UserDefaults 写入导致卡顿）
     private func commitLogCache() {
         model.logCacheMB = Int(logCacheText) ?? 0
+    }
+
+    /// 回看行数提交：限制 500…200000 行，并通知已打开的终端应用
+    private func commitScrollback() {
+        setScrollbackLines(Int(scrollbackText) ?? 10_000)
+    }
+
+    private func setScrollbackLines(_ n: Int) {
+        let clamped = min(max(n, 500), 200_000)
+        UserDefaults.standard.set(clamped, forKey: "terminalScrollbackLines")
+        scrollbackText = String(clamped)
+        NotificationCenter.default.post(name: .terminalScrollbackChanged, object: nil)
     }
 }

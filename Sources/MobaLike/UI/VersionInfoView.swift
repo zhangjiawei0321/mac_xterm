@@ -48,7 +48,7 @@ struct VersionInfoView: View {
 enum AppInfo {
     static let currentVersion: String = {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        return v ?? "1.0.3"
+        return v ?? "1.0.4"
     }()
 
     struct Note: Identifiable {
@@ -59,6 +59,10 @@ enum AppInfo {
     }
 
     static let versionNotes: [Note] = [
+        Note(version: "1.0.4", date: "2026-12-22", items: [
+            "修复串口等会话「没打几行前面的日志就看不到」：终端回看行数此前沿用 SwiftTerm 默认的 500 行，现默认提高到 10000 行。",
+            "设置新增「终端回看 → 回看行数」，可自行调整（500~200000 行），改动立即对已打开的终端生效。",
+        ]),
         Note(version: "1.0.3", date: "2025-09-03", items: [
             "修复日志缓存上限设 0（不限量）时「保存全部日志」为空的问题，0 现在不限制。",
             "「缓存上限」只在保存「之前的日志」那一刻生效：不再于实时打印时自动弹上限询问，改为点「保存当前日志」时若超限再询问「全部保存 / 只保存最近 N MB / 取消」；「保存接下来的日志」仍与上限无关、完整写入。",
