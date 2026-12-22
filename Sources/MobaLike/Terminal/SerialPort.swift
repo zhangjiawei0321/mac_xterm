@@ -211,12 +211,18 @@ final class SerialPort {
         while !lock.withLock({ stopReading }) {
             let currentFd = lock.withLock { fd }      // 每次迭代在锁内取 fd 快照（fd<0 即已关闭）
             guard currentFd >= 0 else { break }
+            let currentPath = lock.withLock { path }
             var pfd = pollfd()
             pfd.fd = currentFd
             pfd.events = Int16(POLLIN)
             pfd.revents = 0
             let ret = poll(&pfd, 1, 200)   // 200ms 超时，保证能及时看到 stopReading
             if ret < 0 || lock.withLock({ stopReading }) { break }
+            if ret == 0 {
+                // 超时：顺便检查设备节点是否还在（USB 拔出后 poll 有时不报错）
+                if !currentPath.isEmpty, !FileManager.default.fileExists(atPath: currentPath) { break }
+                continue
+            }
             if ret > 0 {
                 let errMask = Int16(POLLHUP) | Int16(POLLERR) | Int16(POLLNVAL)
                 if (pfd.revents & errMask) != 0 { break }   // 设备拔出/掉线
@@ -226,6 +232,8 @@ final class SerialPort {
                         onData?(Data(bytes: buf, count: n))
                     } else if n < 0 {
                         break   // 读取失败（如设备拔出）
+                    } else {
+                        break   // 读到 EOF（0 字节）：USB 串口被拔掉时常见，视为断开
                     }
                 }
             }
@@ -246,6 +254,41 @@ final class SerialPort {
     static func listDevices() -> [String] {
         guard let items = try? FileManager.default.contentsOfDirectory(atPath: "/dev") else { return [] }
         return items.filter { $0.hasPrefix("cu.") }.sorted().map { "/dev/\($0)" }
+    }
+
+    /// 是否为系统虚拟/非 USB 串口（过滤掉蓝牙、Wi-Fi 调试口等，避免误选）
+    private static func isVirtualPort(_ path: String) -> Bool {
+        let name = (path as NSString).lastPathComponent.lowercased()
+        let virtualPrefixes = ["cu.bluetooth", "cu.wlan", "cu.debug", "cu.console", "cu.serial"]
+        return virtualPrefixes.contains(where: { name.hasPrefix($0) })
+    }
+
+    /// 解析实际要打开的串口设备路径：
+    /// - 原路径存在 → 直接用；
+    /// - 拔插 USB 串口后 macOS 可能重新命名设备（如 cu.wchusbserial10 → cu.wchusbserial20），
+    ///   这时按「同一前缀（去掉尾部数字）」找回，或只剩唯一 USB 串口时直接用它；
+    /// - 找不到可用设备 → 返回 nil。
+    static func resolveDevicePath(_ preferred: String) -> String? {
+        guard !preferred.isEmpty else { return nil }
+        if FileManager.default.fileExists(atPath: preferred) { return preferred }
+
+        let candidates = listDevices().filter { !isVirtualPort($0) }
+        guard !candidates.isEmpty else { return nil }
+
+        // 去掉尾部数字得到前缀，按前缀匹配（wchusbserial10 → wchusbserial）
+        func prefix(_ path: String) -> String {
+            let name = (path as NSString).lastPathComponent
+            var s = name
+            while let last = s.last, last.isNumber { s.removeLast() }
+            return s
+        }
+        let wanted = prefix(preferred)
+        if let match = candidates.first(where: { prefix($0) == wanted && wanted != "cu." }) {
+            return match
+        }
+        // 退而求其次：只剩一个真实串口时直接用它
+        if candidates.count == 1 { return candidates[0] }
+        return nil
     }
 }
 

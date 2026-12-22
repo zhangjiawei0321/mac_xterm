@@ -42,9 +42,20 @@ final class SerialViewController: TermSessionController, TerminalViewDelegate {
     func startSession() {
         guard port == nil else { return }
         sessionStart = Date()
+        // 拔插 USB 串口后设备路径可能变化（如 wchusbserial10 → wchusbserial20）：
+        // 优先用配置的路径，若已不存在则自动找回同款设备，避免重连一直打不开。
+        let devicePath = SerialPort.resolveDevicePath(session.serial.device)
+        guard let devicePath else {
+            terminal?.feed(text: "【错误】找不到串口设备 \(session.serial.device)（可能已被拔出或改名为其它设备）。\n请重新插好设备后按 R 重连。\r\n")
+            markTerminated()
+            return
+        }
+        if devicePath != session.serial.device {
+            terminal?.feed(text: "（原设备 \(session.serial.device) 不存在，已改用 \(devicePath)）\r\n")
+        }
         let sp = SerialPort()
         do {
-            try sp.open(path: session.serial.device,
+            try sp.open(path: devicePath,
                         baudRate: session.serial.baudRate,
                         dataBits: session.serial.dataBits,
                         parity: session.serial.parity,
@@ -92,7 +103,7 @@ final class SerialViewController: TermSessionController, TerminalViewDelegate {
             }
         }
         onStateChange?(true)
-        terminal.feed(text: "已连接到 \(session.serial.device)（\(session.serial.baudRate) 波特）\r\n")
+        terminal.feed(text: "已连接到 \(devicePath)（\(session.serial.baudRate) 波特）\r\n")
     }
 
     /// 串口设备意外断开（拔出/掉线）：提示 + 标记断开，支持按 R 重连

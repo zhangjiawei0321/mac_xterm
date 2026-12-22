@@ -48,7 +48,7 @@ struct VersionInfoView: View {
 enum AppInfo {
     static let currentVersion: String = {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        return v ?? "1.0.4"
+        return v ?? "1.0.5"
     }()
 
     struct Note: Identifiable {
@@ -59,6 +59,10 @@ enum AppInfo {
     }
 
     static let versionNotes: [Note] = [
+        Note(version: "1.0.5", date: "2026-12-22", items: [
+            "修复 USB 串口拔插后重连/重启会话不再输出：读线程把 read() 返回 0（EOF）或设备节点消失视为已断开（此前会卡在读循环，既不提示断开，按 R 也不重连）。",
+            "重连/重开会话时若原设备路径已不存在（拔插后 macOS 可能改名，如 cu.wchusbserial10 → cu.wchusbserial20），自动找回同款设备并提示改用后的路径。",
+        ]),
         Note(version: "1.0.4", date: "2026-12-22", items: [
             "修复串口等会话「没打几行前面的日志就看不到」：终端回看行数此前沿用 SwiftTerm 默认的 500 行，现默认提高到 10000 行。",
             "设置新增「终端回看 → 回看行数」，可自行调整（500~200000 行），改动立即对已打开的终端生效。",
